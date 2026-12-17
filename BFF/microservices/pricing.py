@@ -2,9 +2,18 @@
 
 from fastapi import FastAPI, HTTPException
 
+from fastapi.middleware.cors import CORSMiddleware
+
 from contracts import Prices
 
 app = FastAPI(title="Тарифы")
+# Прямой доступ браузера нужен только для сравнения «Без BFF».
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
+    allow_methods=["GET"],
+)
+
 
 PRICES: dict[int, tuple[int, int]] = {
     42: (450, 350),

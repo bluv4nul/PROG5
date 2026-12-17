@@ -6,6 +6,7 @@
   <title>Сеанс · Афиша кинотеатра</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
+  <script src="direct.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -22,6 +23,26 @@
       <h2 id="schedule-title">Выберите сеанс</h2>
       <p class="notice" id="schedule-status" role="status">Загружаем расписание…</p>
       <div class="films" id="films"></div>
+    </section>
+
+    <section class="comparison" aria-label="Сравнение архитектур">
+      <div class="switches" aria-label="Способ загрузки" role="group">
+        <button id="direct-mode" type="button" aria-pressed="false">Без BFF</button>
+        <button id="bff-mode" type="button" aria-pressed="true">С BFF</button>
+      </div>
+      <div class="metrics" aria-live="polite">
+        <span>Запросы из браузера</span>
+        <span>Телефон <b id="mobile-count">0</b></span>
+        <span>Сайт <b id="web-count">0</b></span>
+      </div>
+      <details>
+        <summary>Какие запросы ушли?</summary>
+        <div class="traces">
+          <div>Телефон<ol id="mobile-log"></ol></div>
+          <div>Сайт<ol id="web-log"></ol></div>
+        </div>
+      </details>
+      <p id="mode-note"></p>
     </section>
 
     <section class="service-controls" aria-labelledby="services-label">
@@ -42,13 +63,19 @@
           <h2 id="phone-label">Мобильное приложение</h2>
           <a class="endpoint" id="mobile-endpoint" target="_blank" rel="noopener" hidden></a>
         </header>
+        <div class="switches phone-view">
+          <button type="button" id="single" aria-pressed="true">Сеанс</button>
+          <button type="button" id="all" aria-pressed="false">Вся афиша</button>
+        </div>
         <div class="phone">
           <div class="phone-bar" aria-hidden="true"><span>СЕАНС.</span><span class="battery"></span></div>
           <p class="notice" id="mobile-status" role="status">Выберите сеанс в афише</p>
+          <div id="mobile-list" hidden></div>
           <div class="phone-card" id="mobile-card" hidden>
             <p class="phone-time" id="mobile-time"></p>
             <h3 id="mobile-title"></h3>
             <p class="availability" id="mobile-availability"></p>
+            <p id="pair"></p>
           </div>
         </div>
       </section>
@@ -99,4 +126,3 @@
   </template>
 </body>
 </html>
-

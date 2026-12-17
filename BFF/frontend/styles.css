@@ -179,3 +179,30 @@ legend { font-weight: 650; margin-bottom: 5px; }
   .film { padding: 11px 15px; }
 }
 
+
+/* Сравнение последних загрузок каждого экрана. */
+.comparison { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 21px; }
+.switches { display: inline-flex; background: #080808; padding: 4px; border-radius: 12px; }
+.switches button { color: var(--muted); background: transparent; padding: 7px 14px; border: 0; border-radius: 8px; }
+.switches button[aria-pressed="true"] { background: var(--accent); color: #20170d; font-weight: 650; }
+.metrics { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+.metrics b { color: var(--accent); font-size: 1.4rem; margin-left: 5px; }
+.comparison details { margin-left: auto; }
+.comparison details[open] { width: 100%; }
+.comparison summary { cursor: pointer; color: var(--accent); font-size: .9rem; }
+.traces { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(290px,100%),1fr)); gap: 12px; margin-top: 12px; }
+.traces ol { padding-left: 22px; font: .85rem/1.7 Consolas, monospace; overflow-wrap: anywhere; }
+.traces a { color: var(--muted); }
+#mode-note { margin: 0; flex-basis: 100%; color: var(--muted); font-size: .92rem; }
+.phone-view { display: flex; width: fit-content; margin: 14px auto; font-size: .86rem; }
+#pair { color: var(--accent); font-size: .95rem; margin: 3px 0; }
+.phone:has(#mobile-list:not([hidden])) { align-content: stretch; background: #141210; padding: 44px 13px 28px; }
+.phone:has(#mobile-list:not([hidden]))::after { display: none; }
+#mobile-list { display: grid; grid-template-rows: repeat(6,1fr); overflow-y: auto; }
+#mobile-list article { display: grid; align-content: center; gap: 3px; border-top: 1px solid var(--line); font-size: .85rem; }
+#mobile-list span { color: var(--muted); font-size: .78rem; }
+#mobile-list .together { color: #a4d5a5; }
+@media (max-width: 760px) {
+  .comparison details { margin-left: 0; }
+  .metrics { font-size: .9rem; }
+}

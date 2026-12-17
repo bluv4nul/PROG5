@@ -1,5 +1,5 @@
 /** @typedef {{id: number, title: string, genre: string, starts_at: string, hall: number}} Showtime */
-/** @typedef {{title: string, starts_at: string, available_count: number}} MobileCard */
+/** @typedef {{title: string, starts_at: string, available_count: number, has_adjacent_pair: boolean}} MobileCard */
 /** @typedef {{code: string, row: string, number: number, available: boolean}} WebSeat */
 /** @typedef {{standard: number, student: number}} Prices */
 /** @typedef {{title: string, starts_at: string, hall: number, seat_map: WebSeat[], prices: Prices}} WebShowtime */
@@ -20,6 +20,8 @@ const money = new Intl.NumberFormat("ru-RU", {
 
 /** @type {number | undefined} */
 let currentSession;
+let useBff = true;
+let showAll = false;
 /** @type {AbortController | undefined} */
 let currentRequest;
 /** @type {string | null} */
@@ -27,12 +29,16 @@ let selectedSeat;
 /** @type {Prices} */
 let currentPrices;
 
-/** Отправляет запрос к BFF и извлекает сообщение об ошибке из JSON.
+/** Отправляет HTTP-запрос и извлекает сообщение об ошибке из JSON.
  * @param {string} path
  * @param {AbortSignal} [signal]
  */
 async function getJSON(path, signal) {
-  const response = await fetch(API + path, { signal });
+  const response = await fetch(path, { signal }).catch((error) => {
+    if (signal?.aborted) throw error;
+    const service = new URL(path).port;
+    throw new Error("Нет соединения с сервисом на порту " + service);
+  });
   const data = await response.json();
   if (!response.ok) throw new Error(data.detail || "Ошибка запроса");
   return data;
@@ -50,39 +56,89 @@ function showStatus(id, message, error = false) {
   node.toggleAttribute("data-error", error);
 }
 
-/** Выводит ссылку на настоящий ответ BFF над макетом.
- * @param {string} id
- * @param {string} path
+/** Новый журнал для одного экрана. Считаем вызовы fetch, включая неудачные.
+ * @param {"mobile"|"web"} panel
+ * @param {AbortSignal} signal
+ * @returns {ReadService}
  */
-function showEndpoint(id, path) {
-  const link = /** @type {HTMLAnchorElement} */ ($(id));
-  link.href = API + path;
-  link.textContent = "GET " + path;
-  link.hidden = false;
+function trackRequests(panel, signal) {
+  const log = $(panel + "-log");
+  const count = $(panel + "-count");
+  const link = /** @type {HTMLAnchorElement} */ ($(panel + "-endpoint"));
+  link.hidden = !useBff;
+  log.replaceChildren();
+  count.textContent = "0";
+  return (url) => {
+    signal.throwIfAborted();
+    const item = document.createElement("li");
+    const request = document.createElement("a");
+    request.href = url;
+    request.target = "_blank";
+    request.rel = "noopener";
+    request.textContent = "GET " + request.host + request.pathname;
+    item.append(request);
+    log.append(item);
+    count.textContent = String(log.childElementCount);
+    if (useBff) {
+      link.href = url;
+      link.textContent = "GET " + request.pathname;
+    }
+    return getJSON(url, signal);
+  };
 }
 
-/** Загружает карточку с готовым числом свободных мест.
+/** @param {MobileCard} card */
+function pairLabel(card) {
+  if (!card.available_count) return "Мест нет";
+  return card.has_adjacent_pair ? "Есть два места рядом" : "Рядом мест нет";
+}
+
+/** @param {MobileCard[]} cards */
+function renderAfisha(cards) {
+  const list = $("mobile-list");
+  list.replaceChildren();
+  for (const card of cards) {
+    const item = document.createElement("article");
+    const heading = document.createElement("strong");
+    heading.textContent = card.starts_at + " · " + card.title;
+    const info = document.createElement("span");
+    info.textContent = card.available_count ? "Свободно " + card.available_count + " · " + pairLabel(card) : "Мест нет";
+    info.classList.toggle("together", card.has_adjacent_pair);
+    item.append(heading, info);
+    list.append(item);
+  }
+  list.hidden = false;
+}
+
+/** Карточка одного сеанса или полная афиша для двоих.
  * @param {number} sessionId
  * @param {AbortSignal} signal
  */
 async function loadMobile(sessionId, signal) {
-  const path = "/mobile/showtimes/" + sessionId;
-  showEndpoint("mobile-endpoint", path);
+  const get = trackRequests("mobile", signal);
   $("mobile-card").hidden = true;
-  showStatus("mobile-status", "Загружаем карточку…");
+  $("mobile-list").hidden = true;
+  showStatus("mobile-status", "Загружаем сеансы…");
   try {
-    /** @type {MobileCard} */
-    const card = await getJSON(path, signal);
-    if (signal.aborted) return;
-    $("mobile-title").textContent = card.title;
-    $("mobile-time").textContent = card.starts_at;
-    $("mobile-availability").textContent = card.available_count
-      ? "Свободных мест: " + card.available_count
-      : "Свободных мест нет";
+    if (showAll) {
+      const cards = useBff ? await get(API + "/mobile/afisha") : await directAfisha(get);
+      if (signal.aborted) return;
+      renderAfisha(cards);
+    } else {
+      /** @type {MobileCard} */
+      const card = useBff
+        ? await get(API + "/mobile/showtimes/" + sessionId)
+        : await directMobile(sessionId, get);
+      if (signal.aborted) return;
+      $("mobile-title").textContent = card.title;
+      $("mobile-time").textContent = card.starts_at;
+      $("mobile-availability").textContent = "Свободных мест: " + card.available_count;
+      $("pair").textContent = pairLabel(card);
+      $("mobile-card").hidden = false;
+    }
     showStatus("mobile-status", "");
-    $("mobile-card").hidden = false;
   } catch (error) {
-    if (!signal.aborted) showStatus("mobile-status", (error instanceof Error ? error.message : String(error)), true);
+    if (!signal.aborted) showStatus("mobile-status", error instanceof Error ? error.message : String(error), true);
   }
 }
 
@@ -91,15 +147,16 @@ async function loadMobile(sessionId, signal) {
  * @param {AbortSignal} signal
  */
 async function loadWeb(sessionId, signal) {
-  const path = "/web/showtimes/" + sessionId;
-  showEndpoint("web-endpoint", path);
+  const get = trackRequests("web", signal);
   $("browser-url").textContent = "cinema.test/showtimes/" + sessionId;
   reloadWeb.disabled = true;
   $("web-card").hidden = true;
   showStatus("web-status", "Загружаем зал и тарифы…");
   try {
     /** @type {WebShowtime} */
-    const show = await getJSON(path, signal);
+    const show = useBff
+      ? await get(API + "/web/showtimes/" + sessionId)
+      : await directWeb(sessionId, get);
     if (signal.aborted) return;
     $("web-title").textContent = show.title;
     $("web-time").textContent = show.starts_at + " · Зал " + show.hall;
@@ -166,6 +223,9 @@ function updateTotal() {
  */
 function selectSession(sessionId) {
   currentSession = sessionId;
+  $("mode-note").textContent = useBff
+    ? "Ответы собирает Python. Каждый экран получает готовые данные одним запросом к BFF."
+    : "Ответы собирает JavaScript. Каждый экран сам вызывает нужные микросервисы.";
   currentRequest?.abort();
   currentRequest = new AbortController();
   for (const button of $("films").querySelectorAll("button")) {
@@ -183,7 +243,7 @@ function selectSession(sessionId) {
 async function loadSchedule() {
   try {
     /** @type {Showtime[]} */
-    const shows = await getJSON("/mobile/showtimes");
+    const shows = await getJSON(API + "/mobile/showtimes");
     if (shows.length === 0) {
       showStatus("schedule-status", "Сеансов пока нет");
       return;
@@ -217,6 +277,25 @@ async function loadSchedule() {
     showStatus("schedule-status", "Не удалось загрузить афишу. " + (error instanceof Error ? error.message : String(error)), true);
   }
 }
+
+/** При смене режима повторяем обе загрузки с тем же номером сеанса.
+ * @param {boolean} bff
+ * @param {boolean} all
+ */
+function compare(bff, all) {
+  useBff = bff;
+  showAll = all;
+  $("direct-mode").setAttribute("aria-pressed", String(!bff));
+  $("bff-mode").setAttribute("aria-pressed", String(bff));
+  $("single").setAttribute("aria-pressed", String(!all));
+  $("all").setAttribute("aria-pressed", String(all));
+  if (currentSession !== undefined) selectSession(currentSession);
+}
+
+$("direct-mode").addEventListener("click", () => compare(false, showAll));
+$("bff-mode").addEventListener("click", () => compare(true, showAll));
+$("single").addEventListener("click", () => compare(useBff, false));
+$("all").addEventListener("click", () => compare(useBff, true));
 
 reloadWeb.addEventListener("click", () => {
   if (currentSession !== undefined && currentRequest) loadWeb(currentSession, currentRequest.signal);

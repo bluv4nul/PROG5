@@ -32,11 +32,12 @@ class Prices(TypedDict):
 
 
 class MobileCard(TypedDict):
-    """На телефоне достаточно знать количество свободных кресел."""
+    """Данные для выбора сеанса вдвоём."""
 
     title: str
     starts_at: str
     available_count: int
+    has_adjacent_pair: bool
 
 
 class WebSeat(TypedDict):

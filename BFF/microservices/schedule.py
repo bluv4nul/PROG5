@@ -2,9 +2,18 @@
 
 from fastapi import FastAPI, HTTPException
 
+from fastapi.middleware.cors import CORSMiddleware
+
 from contracts import Showtime
 
 app = FastAPI(title="Расписание")
+# Прямой доступ браузера нужен только для сравнения «Без BFF».
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
+    allow_methods=["GET"],
+)
+
 
 SHOWTIMES: dict[int, Showtime] = {
     42: {"id": 42, "title": "Станция Север", "genre": "Фантастика", "starts_at": "19:30", "hall": 2},
