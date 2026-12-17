@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сеанс · Афиша кинотеатра</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">СЕАНС<span>.</span></a>
+    <a class="api-link" href="http://127.0.0.1:8001/docs" target="_blank" rel="noopener">Swagger ↗</a>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">Афиша<br>кинотеатра</h1>
+    </section>
+
+    <section class="schedule" aria-labelledby="schedule-title">
+      <h2 id="schedule-title">Выберите сеанс</h2>
+      <p class="notice" id="schedule-status" role="status">Загружаем расписание…</p>
+      <div class="films" id="films"></div>
+    </section>
+
+    <section class="service-controls" aria-labelledby="services-label">
+      <div class="service-toolbar">
+        <h2 id="services-label">Сервисы</h2>
+        <div class="service-buttons">
+          <button type="button" class="service-toggle" data-service="schedule" aria-pressed="false" disabled>Расписание <span></span></button>
+          <button type="button" class="service-toggle" data-service="seating" aria-pressed="false" disabled>Места <span></span></button>
+          <button type="button" class="service-toggle" data-service="pricing" aria-pressed="false" disabled>Тарифы <span></span></button>
+        </div>
+      </div>
+      <p class="notice" id="services-status" role="status" hidden></p>
+    </section>
+
+    <div class="screens">
+      <section class="panel phone-panel" aria-labelledby="phone-label">
+        <header class="panel-head">
+          <h2 id="phone-label">Мобильное приложение</h2>
+          <a class="endpoint" id="mobile-endpoint" target="_blank" rel="noopener" hidden></a>
+        </header>
+        <div class="phone">
+          <div class="phone-bar" aria-hidden="true"><span>СЕАНС.</span><span class="battery"></span></div>
+          <p class="notice" id="mobile-status" role="status">Выберите сеанс в афише</p>
+          <div class="phone-card" id="mobile-card" hidden>
+            <p class="phone-time" id="mobile-time"></p>
+            <h3 id="mobile-title"></h3>
+            <p class="availability" id="mobile-availability"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel web-panel" aria-labelledby="web-label">
+        <header class="panel-head">
+          <h2 id="web-label">Сайт кинотеатра</h2>
+          <a class="endpoint" id="web-endpoint" target="_blank" rel="noopener" hidden></a>
+        </header>
+        <div class="browser">
+          <div class="tabs" aria-hidden="true"><i></i><span>Сеанс · Билеты в кино</span></div>
+          <div class="address">
+            <button type="button" id="reload-web" aria-label="Обновить сайт кинотеатра" title="Обновить сайт кинотеатра" disabled>↻</button>
+            <span id="browser-url">cinema.test</span>
+          </div>
+          <p class="notice web-status" id="web-status" role="status">Выберите сеанс в афише</p>
+        <div class="web-card" id="web-card" hidden>
+          <p class="web-time" id="web-time"></p>
+          <h3 id="web-title"></h3>
+          <div class="booking">
+            <section class="hall" aria-label="Схема зала">
+              <p class="cinema-screen">Экран</p>
+              <div id="seats" class="rows"></div>
+              <p id="seat-selection" class="seat-selection" aria-live="polite">Выберите место</p>
+            </section>
+            <div class="pricing">
+              <fieldset>
+                <legend>Тариф</legend>
+                <label><input type="radio" name="fare" value="standard" checked> Обычный <span id="standard-price"></span></label>
+                <label><input type="radio" name="fare" value="student"> Студенческий <span id="student-price"></span></label>
+              </fieldset>
+              <p class="total">Итого <output id="total-price" aria-live="polite">—</output></p>
+            </div>
+          </div>
+        </div>
+        </div>
+      </section>
+    </div>
+    <button class="refresh" id="refresh" type="button" disabled>Обновить данные сеанса</button>
+  </main>
+
+  <template id="film-template">
+    <article class="film">
+      <p class="genre"></p>
+      <h3></h3>
+      <div class="showtimes"></div>
+    </article>
+  </template>
+</body>
+</html>
+
