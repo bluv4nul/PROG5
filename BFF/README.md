@@ -39,7 +39,7 @@ python -m venv .venv
 
 | Компонент | Назначение |
 |---|---|
-| [frontend/](frontend/) | HTML, CSS и JavaScript двух интерфейсов |
+| [frontend/](frontend/) | Интерфейс и [вызовы BFF](frontend/bff-api.js). [Прямые запросы](frontend/direct.js) используются в режиме «Без BFF» |
 | [bff/](bff/) · 8001 | Два маршрутизатора FastAPI в одном процессе. HTTPX запрашивает данные для [телефона](bff/mobile.py) и [сайта](bff/web.py) |
 | [microservices/](microservices/) | Отдельные сервисы расписания (8011), мест (8012) и тарифов (8013) |
 | [contracts.py](contracts.py) | Поля JSON для микросервисов и BFF |

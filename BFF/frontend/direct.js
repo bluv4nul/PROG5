@@ -1,16 +1,8 @@
-/** Прямой доступ к сервисам для эксперимента «Без BFF».
- * @typedef {{code: string, row: string, number: number, status: string}} RawSeat
- * @typedef {(url: string) => Promise<any>} ReadService
- */
 const scheduleURL = "http://127.0.0.1:8011/showtimes";
 const seatsURL = "http://127.0.0.1:8012/seating";
 const pricesURL = "http://127.0.0.1:8013/pricing";
 
-/** Без Mobile BFF клиент сам проверяет соседние номера в каждом ряду.
- * @param {Showtime} show
- * @param {RawSeat[]} seats
- * @returns {MobileCard}
- */
+// Соседние кресла должны быть в одном ряду.
 function buildMobileCard(show, seats) {
   const free = seats.filter((seat) => seat.status === "free");
   const pair = free.some((left) =>
@@ -24,17 +16,13 @@ function buildMobileCard(show, seats) {
   };
 }
 
-/** @param {number} id @param {ReadService} get */
 async function directMobile(id, get) {
   const [show, seats] = await Promise.all([get(scheduleURL + "/" + id), get(seatsURL + "/" + id)]);
   return buildMobileCard(show, seats);
 }
 
-/** Для каждого сеанса нужен отдельный список кресел.
- * @param {ReadService} get
- */
+// Запрашиваем список кресел для каждого сеанса.
 async function directAfisha(get) {
-  /** @type {Showtime[]} */
   const shows = await get(scheduleURL);
   return Promise.all(shows.map(async (show) => {
     const seats = await get(seatsURL + "/" + show.id);
@@ -42,7 +30,6 @@ async function directAfisha(get) {
   }));
 }
 
-/** @param {number} id @param {ReadService} get @returns {Promise<WebShowtime>} */
 async function directWeb(id, get) {
   const [show, seats, prices] = await Promise.all([
     get(scheduleURL + "/" + id),
@@ -53,7 +40,7 @@ async function directWeb(id, get) {
     title: show.title,
     starts_at: show.starts_at,
     hall: show.hall,
-    seat_map: seats.map(/** @param {RawSeat} seat */ (seat) => ({
+    seat_map: seats.map((seat) => ({
       code: seat.code, row: seat.row, number: seat.number, available: seat.status === "free",
     })),
     prices,

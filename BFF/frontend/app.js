@@ -1,54 +1,22 @@
-/** @typedef {{id: number, title: string, genre: string, starts_at: string, hall: number}} Showtime */
-/** @typedef {{title: string, starts_at: string, available_count: number, has_adjacent_pair: boolean}} MobileCard */
-/** @typedef {{code: string, row: string, number: number, available: boolean}} WebSeat */
-/** @typedef {{standard: number, student: number}} Prices */
-/** @typedef {{title: string, starts_at: string, hall: number, seat_map: WebSeat[], prices: Prices}} WebShowtime */
-
-const API = "http://127.0.0.1:8001";
-/** Находит обязательный элемент страницы по его ID. @param {string} id */
 function $(id) {
   const element = document.getElementById(id);
   if (!element) throw new Error("Элемент не найден: " + id);
   return element;
 }
 
-const reloadWeb = /** @type {HTMLButtonElement} */ ($("reload-web"));
-const refresh = /** @type {HTMLButtonElement} */ ($("refresh"));
+const reloadWeb = $("reload-web");
+const refresh = $("refresh");
 const money = new Intl.NumberFormat("ru-RU", {
   style: "currency", currency: "RUB", maximumFractionDigits: 0,
 });
 
-/** @type {number | undefined} */
 let currentSession;
 let useBff = true;
 let showAll = false;
-/** @type {AbortController | undefined} */
 let currentRequest;
-/** @type {string | null} */
 let selectedSeat;
-/** @type {Prices} */
 let currentPrices;
 
-/** Отправляет HTTP-запрос и извлекает сообщение об ошибке из JSON.
- * @param {string} path
- * @param {AbortSignal} [signal]
- */
-async function getJSON(path, signal) {
-  const response = await fetch(path, { signal }).catch((error) => {
-    if (signal?.aborted) throw error;
-    const service = new URL(path).port;
-    throw new Error("Нет соединения с сервисом на порту " + service);
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || "Ошибка запроса");
-  return data;
-}
-
-/** Показывает сообщение панели или скрывает его при пустом тексте.
- * @param {string} id
- * @param {string} message
- * @param {boolean} [error]
- */
 function showStatus(id, message, error = false) {
   const node = $(id);
   node.textContent = message;
@@ -56,20 +24,15 @@ function showStatus(id, message, error = false) {
   node.toggleAttribute("data-error", error);
 }
 
-/** Новый журнал для одного экрана. Считаем вызовы fetch, включая неудачные.
- * @param {"mobile"|"web"} panel
- * @param {AbortSignal} signal
- * @returns {ReadService}
- */
-function trackRequests(panel, signal) {
+// Считаем запросы для текущей загрузки экрана.
+function trackRequests(panel) {
   const log = $(panel + "-log");
   const count = $(panel + "-count");
-  const link = /** @type {HTMLAnchorElement} */ ($(panel + "-endpoint"));
+  const link = $(panel + "-endpoint");
   link.hidden = !useBff;
   log.replaceChildren();
   count.textContent = "0";
   return (url) => {
-    signal.throwIfAborted();
     const item = document.createElement("li");
     const request = document.createElement("a");
     request.href = url;
@@ -83,17 +46,14 @@ function trackRequests(panel, signal) {
       link.href = url;
       link.textContent = "GET " + request.pathname;
     }
-    return getJSON(url, signal);
   };
 }
 
-/** @param {MobileCard} card */
 function pairLabel(card) {
   if (!card.available_count) return "Мест нет";
   return card.has_adjacent_pair ? "Есть два места рядом" : "Рядом мест нет";
 }
 
-/** @param {MobileCard[]} cards */
 function renderAfisha(cards) {
   const list = $("mobile-list");
   list.replaceChildren();
@@ -110,24 +70,20 @@ function renderAfisha(cards) {
   list.hidden = false;
 }
 
-/** Карточка одного сеанса или полная афиша для двоих.
- * @param {number} sessionId
- * @param {AbortSignal} signal
- */
 async function loadMobile(sessionId, signal) {
-  const get = trackRequests("mobile", signal);
+  const record = trackRequests("mobile");
+  const get = (url) => getJSON(url, signal, record);
   $("mobile-card").hidden = true;
   $("mobile-list").hidden = true;
   showStatus("mobile-status", "Загружаем сеансы…");
   try {
     if (showAll) {
-      const cards = useBff ? await get(API + "/mobile/afisha") : await directAfisha(get);
+      const cards = useBff ? await fetchMobileAfisha(signal, record) : await directAfisha(get);
       if (signal.aborted) return;
       renderAfisha(cards);
     } else {
-      /** @type {MobileCard} */
       const card = useBff
-        ? await get(API + "/mobile/showtimes/" + sessionId)
+        ? await fetchMobileCard(sessionId, signal, record)
         : await directMobile(sessionId, get);
       if (signal.aborted) return;
       $("mobile-title").textContent = card.title;
@@ -142,20 +98,16 @@ async function loadMobile(sessionId, signal) {
   }
 }
 
-/** Получает схему зала и тарифы, затем обновляет веб-экран.
- * @param {number} sessionId
- * @param {AbortSignal} signal
- */
 async function loadWeb(sessionId, signal) {
-  const get = trackRequests("web", signal);
+  const record = trackRequests("web");
+  const get = (url) => getJSON(url, signal, record);
   $("browser-url").textContent = "cinema.test/showtimes/" + sessionId;
   reloadWeb.disabled = true;
   $("web-card").hidden = true;
   showStatus("web-status", "Загружаем зал и тарифы…");
   try {
-    /** @type {WebShowtime} */
     const show = useBff
-      ? await get(API + "/web/showtimes/" + sessionId)
+      ? await fetchWebShowtime(sessionId, signal, record)
       : await directWeb(sessionId, get);
     if (signal.aborted) return;
     $("web-title").textContent = show.title;
@@ -175,9 +127,6 @@ async function loadWeb(sessionId, signal) {
   }
 }
 
-/** Группирует кресла по рядам и блокирует выбор занятых мест.
- * @param {WebSeat[]} seats
- */
 function renderSeats(seats) {
   const container = $("seats");
   container.replaceChildren();
@@ -211,16 +160,13 @@ function renderSeats(seats) {
     ? "Выберите место" : "Свободных мест нет";
 }
 
-/** Показывает цену выбранного тарифа после выбора кресла. */
 function updateTotal() {
   const student = document.querySelector('input[value="student"]:checked');
   const fare = student ? "student" : "standard";
   $("total-price").textContent = selectedSeat ? money.format(currentPrices[fare]) : "—";
 }
 
-/** Отменяет устаревшие запросы и запускает загрузку обоих экранов.
- * @param {number} sessionId
- */
+// Отменяем старые запросы при смене сеанса.
 function selectSession(sessionId) {
   currentSession = sessionId;
   $("mode-note").textContent = useBff
@@ -239,11 +185,9 @@ function selectSession(sessionId) {
   loadWeb(sessionId, currentRequest.signal);
 }
 
-/** Группирует сеансы по фильмам и выбирает первый показ. */
 async function loadSchedule() {
   try {
-    /** @type {Showtime[]} */
-    const shows = await getJSON(API + "/mobile/showtimes");
+    const shows = await fetchShowtimes();
     if (shows.length === 0) {
       showStatus("schedule-status", "Сеансов пока нет");
       return;
@@ -251,10 +195,10 @@ async function loadSchedule() {
     const films = new Map();
     for (const show of shows) {
       if (!films.has(show.title)) {
-        const template = /** @type {HTMLTemplateElement} */ ($("film-template"));
+        const template = $("film-template");
         const original = template.content.firstElementChild;
         if (!original) throw new Error("Пустой шаблон фильма");
-        const card = /** @type {HTMLElement} */ (original.cloneNode(true));
+        const card = original.cloneNode(true);
         const genre = card.querySelector(".genre");
         const title = card.querySelector("h3");
         if (!genre || !title) throw new Error("Неполный шаблон фильма");
@@ -278,10 +222,6 @@ async function loadSchedule() {
   }
 }
 
-/** При смене режима повторяем обе загрузки с тем же номером сеанса.
- * @param {boolean} bff
- * @param {boolean} all
- */
 function compare(bff, all) {
   useBff = bff;
   showAll = all;
@@ -301,20 +241,14 @@ reloadWeb.addEventListener("click", () => {
   if (currentSession !== undefined && currentRequest) loadWeb(currentSession, currentRequest.signal);
 });
 
-/** @type {NodeListOf<HTMLButtonElement>} */
 const serviceButtons = document.querySelectorAll("[data-service]");
 
-/** Обновляет подпись и состояние переключателя.
- * @param {HTMLButtonElement} button
- * @param {boolean} running
- */
 function renderService(button, running) {
   button.setAttribute("aria-pressed", String(running));
   const label = button.querySelector("span");
   if (label) label.textContent = running ? "Включён" : "Выключен";
 }
 
-/** Читает состояние процессов у локального сервера демо. */
 async function loadServices() {
   try {
     const response = await fetch("/demo/services", { cache: "no-store" });
@@ -331,9 +265,6 @@ async function loadServices() {
   }
 }
 
-/** Переключает процесс и повторяет запросы текущего сеанса.
- * @param {HTMLButtonElement} button
- */
 async function changeService(button) {
   const running = button.getAttribute("aria-pressed") !== "true";
   for (const control of serviceButtons) control.disabled = true;
