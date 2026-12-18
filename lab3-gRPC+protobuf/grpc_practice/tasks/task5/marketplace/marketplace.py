@@ -67,13 +67,13 @@ async def get_recommendations(
     )
 
 
-# TODO: передай category в главную страницу.
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-async def homepage(request: Request) -> str:
+async def homepage(request: Request, category: CategoryName = "mystery") -> str:
     books = await fetch_recommendations(
-        request.app.state.recommendations, user_id=1, category="mystery", max_results=3
+        request.app.state.recommendations, user_id=1, category=category, max_results=3
     )
     items = "\n".join(f"      <li>{html.escape(book.title)}</li>" for book in books)
+    heading = category.replace("_", " ").capitalize()
     return f"""<!doctype html>
 <html lang="en">
   <head>
@@ -81,7 +81,7 @@ async def homepage(request: Request) -> str:
     <title>Online Books For You</title>
   </head>
   <body>
-    <h1>Mystery books you may like</h1>
+    <h1>{heading} books you may like</h1>
     <ul>
 {items}
     </ul>

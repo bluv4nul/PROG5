@@ -3,6 +3,11 @@ import json
 import os
 from urllib.request import urlopen
 
+from fastapi.testclient import TestClient
+
+import marketplace
+from recommendations_pb2 import BookCategory
+
 BASE_URL = os.getenv("MARKETPLACE_URL", "http://localhost:8000")
 
 
@@ -21,4 +26,21 @@ def test_api_returns_recommendations():
     assert len(books) == 2
     assert set(books[0]) == {"id", "title"}
 
-# TODO: добавь тест преобразования INVALID_ARGUMENT в HTTP 400.
+def test_homepage_uses_selected_category():
+    with urlopen(f"{BASE_URL}/?category=science_fiction", timeout=5) as response:
+        page = response.read().decode("utf-8")
+    assert "<h1>Science fiction books you may like</h1>" in page
+    assert page.count("<li>") == 3
+    assert any(f"<li>{title}</li>" in page for title in ("Dune", "Solaris", "Ender's Game"))
+
+
+def test_invalid_argument_returns_400(monkeypatch):
+    # FastAPI принимает mystery, а Recommendations получает незаданную категорию.
+    monkeypatch.setitem(
+        marketplace.CATEGORIES, "mystery", BookCategory.BOOK_CATEGORY_UNSPECIFIED
+    )
+    with TestClient(marketplace.app) as client:
+        response = client.get("/")
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "category is required"}
